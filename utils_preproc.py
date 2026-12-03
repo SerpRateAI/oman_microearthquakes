@@ -911,13 +911,14 @@ def read_hydro_waveforms_in_timewindow(starttime, endtime, station, location, ro
 
 # Preprocess a stream object consisting of geophone data by removing the sensitivity, detrending, tapering, and filtering
 # The output data will be in nm/s
-def preprocess_geo_stream(stream_in, metadata, 
-                          filter = False, zerophase=False, normalize=False, decimate=False, **kwargs):
-    
+def preprocess_geo_stream(stream_in, metadata,
+                          filter = False, zerophase=False, normalize=False, decimate=False,
+                          pre_filt=False, water_level=20, **kwargs):
+
     # Remove the instrument response
     stream_out = stream_in
     #stream_out.remove_sensitivity(inventory=metadata)
-    stream_out.remove_response(inventory=metadata, output="VEL", water_level=60) # remove the instrument response and convert to velocity
+    stream_out.remove_response(inventory=metadata, output="VEL", water_level=water_level, pre_filt=pre_filt) # remove the instrument response and convert to velocity
 
 
     # Correct the channel code

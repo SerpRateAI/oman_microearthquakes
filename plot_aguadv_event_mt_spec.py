@@ -1,7 +1,8 @@
 """
-Plot unfiltered multi-taper displacement power spectra of Group 18 and 19 hub
-events at A04 (with Hammer 100129) and the Group 20 hub event at B04, each with
-an equal-length pre-event noise window, in a 3×3 figure (AGU Advances).
+Plot unfiltered vertical-component multi-taper displacement power spectra of
+Group 18 and 19 hub events at A04 (with Hammer 100129) and the Group 20 hub
+event at B04, each with an equal-length pre-event noise window, in a single
+1×3 row (AGU Advances).
 """
 
 from argparse import ArgumentParser
@@ -12,14 +13,9 @@ from matplotlib.pyplot import subplots
 from numpy import amax
 from pandas import Timedelta
 
-from utils_basic import (
-    GEO_COMPONENTS as components,
-    SAMPLING_RATE as sample_rate,
-    get_freq_limits_string,
-)
+from utils_basic import get_freq_limits_string
 from utils_cc import get_repeating_snippet_suffix
 from utils_plot import (
-    component2label,
     format_norm_psd_ylabels,
     get_geo_component_color,
     save_figure,
@@ -48,7 +44,12 @@ HAMMER_STATION = "A04"
 LINEWIDTH_HAMMER = 3.0
 LINESTYLE_HAMMER = "--"
 HAMMER_SPECTRUM_COLOR = "black"
-GROUP_ROWS = [
+COMPONENT = "Z"
+# The digitizer anti-alias filter is flat to ~400 Hz and down ~75 dB near Nyquist,
+# so response removal amplifies that band by up to the water level.
+RESPONSE_PRE_FILT = (1.0, 2.0, 400.0, 450.0)
+MAX_FREQ_PASSBAND = 400.0
+GROUP_PANELS = [
     {"label": 18, "station": "A04", "plot_hammer": True},
     {"label": 19, "station": "A04", "plot_hammer": True},
     {"label": 20, "station": "B04", "plot_hammer": False},
@@ -58,9 +59,10 @@ GROUP_ROWS = [
 def main():
     parser = ArgumentParser(
         description=(
-            "Plot unfiltered multi-taper displacement power spectra of Group 18 "
-            "and 19 hub events at A04 (with hammer) and the Group 20 hub event "
-            "at B04, each with an equal-length pre-event noise window (AGU Advances)"
+            "Plot unfiltered vertical-component multi-taper displacement power "
+            "spectra of Group 18 and 19 hub events at A04 (with hammer) and the "
+            "Group 20 hub event at B04, each with an equal-length pre-event noise "
+            "window, in a single row (AGU Advances)"
         ),
     )
     parser.add_argument("--hammer_id", type=str, default=HAMMER_ID, help="Hammer shot ID")
@@ -71,7 +73,7 @@ def main():
         help="Snuffler pick file for the hammer shot (default: PICK_DIR/hammer_{hammer_id}.mkr)",
     )
     parser.add_argument("--figwidth", type=float, default=15.0)
-    parser.add_argument("--figheight", type=float, default=15.0)
+    parser.add_argument("--figheight", type=float, default=5.0)
     parser.add_argument("--min_cc", type=float, default=0.85)
     parser.add_argument("--min_num_similar_snippet", type=int, default=10)
     parser.add_argument("--min_num_similar_station", type=int, default=3)
@@ -89,11 +91,16 @@ def main():
     parser.add_argument(
         "--max_freq_plot",
         type=float,
-        default=None,
-        help="Maximum frequency for spectrum panels (default: Nyquist)",
+        default=MAX_FREQ_PASSBAND,
+        help="Maximum frequency for spectrum panels (default: anti-alias passband edge)",
     )
     parser.add_argument("--min_db", type=float, default=-45.0, help="Spectrum y-axis minimum (dB)")
     parser.add_argument("--max_db", type=float, default=5.0, help="Spectrum y-axis maximum (dB)")
+    parser.add_argument(
+        "--pre_filt",
+        action="store_true",
+        help=f"Apply the pre-filter {RESPONSE_PRE_FILT} Hz during instrument-response removal",
+    )
     args = parser.parse_args()
     hammer_id = args.hammer_id
     hammer_pick_file_arg = args.hammer_pick_file
@@ -113,9 +120,10 @@ def main():
     nw = args.nw
     fill_alpha = args.fill_alpha
     min_freq_plot = args.min_freq_plot
-    max_freq_plot_arg = args.max_freq_plot
+    max_freq_plot = args.max_freq_plot
     min_db = args.min_db
     max_db = args.max_db
+    pre_filt = RESPONSE_PRE_FILT if args.pre_filt else False
 
     suffix_freq = get_freq_limits_string(min_freq_filter, max_freq_filter)
     suffix_sta_lta = get_sta_lta_suffix(
@@ -127,7 +135,6 @@ def main():
     suffix = f"{suffix_freq}_{suffix_sta_lta}_{suffix_repeating_snippet}"
     suffix_group = f"{suffix}_num_sim_sta{min_num_similar_station:d}"
 
-    max_freq_plot = max_freq_plot_arg if max_freq_plot_arg is not None else sample_rate / 2.0
     window_sec = buffer_before_sec + buffer_after_sec
 
     hammer_pick_file = (
@@ -142,13 +149,14 @@ def main():
         HAMMER_STATION,
         buffer_before_sec,
         buffer_after_sec,
+        pre_filt=pre_filt,
     )
 
     hub_waveform_dicts = {}
     noise_waveform_dicts = {}
-    for group_row in GROUP_ROWS:
-        group_label = group_row["label"]
-        station = group_row["station"]
+    for group_panel in GROUP_PANELS:
+        group_label = group_panel["label"]
+        station = group_panel["station"]
         print(f"Loading hub event for group {group_label:d} at {station}...")
         id_hub, hub_aligned_time = load_hub_alignment(group_label, suffix_group)
         print(f"Group {group_label:d} hub event ID: {id_hub}")
@@ -157,23 +165,24 @@ def main():
             station,
             buffer_before_sec,
             buffer_after_sec,
+            pre_filt=pre_filt,
         )
         event_start = hub_aligned_time - Timedelta(seconds=buffer_before_sec)
         noise_end = event_start
         noise_start = noise_end - Timedelta(seconds=window_sec)
         print(f"Loading pre-event noise at {station} from {noise_start} to {noise_end}...")
         noise_waveform_dicts[group_label] = load_station_waveforms_between(
-            noise_start, noise_end, station,
+            noise_start, noise_end, station, pre_filt=pre_filt,
         )
 
     print("Computing multi-taper displacement PSDs...")
     fig, axes = subplots(
-        len(GROUP_ROWS),
-        len(components),
+        1,
+        len(GROUP_PANELS),
         figsize=(figwidth, figheight),
         sharex=True,
         sharey=True,
-        gridspec_kw={"hspace": 0.18, "wspace": 0.12},
+        gridspec_kw={"wspace": 0.12},
     )
 
     legend_handles = [
@@ -200,106 +209,96 @@ def main():
         ),
     ]
 
-    for i_row, group_row in enumerate(GROUP_ROWS):
-        group_label = group_row["label"]
-        station = group_row["station"]
-        plot_hammer = group_row["plot_hammer"]
-        hub_waveform_dict = hub_waveform_dicts[group_label]
-        noise_waveform_dict = noise_waveform_dicts[group_label]
+    color = get_geo_component_color(COMPONENT)
+    for i_panel, group_panel in enumerate(GROUP_PANELS):
+        group_label = group_panel["label"]
+        station = group_panel["station"]
+        plot_hammer = group_panel["plot_hammer"]
+        ax = axes[i_panel]
 
-        for i_col, component in enumerate(components):
-            ax = axes[i_row, i_col]
-            color = get_geo_component_color(component)
+        freqax_event, psd_event, psd_event_lo, psd_event_hi = compute_disp_psd(
+            hub_waveform_dicts[group_label][COMPONENT], min_freq_plot, max_freq_plot, nw,
+        )
+        freqax_noise, psd_noise, psd_noise_lo, psd_noise_hi = compute_disp_psd(
+            noise_waveform_dicts[group_label][COMPONENT], min_freq_plot, max_freq_plot, nw,
+        )
+        psd_peak = amax(psd_event)
+        if psd_peak > 0:
+            psd_event = psd_event / psd_peak
+            psd_event_lo = psd_event_lo / psd_peak
+            psd_event_hi = psd_event_hi / psd_peak
+            psd_noise = psd_noise / psd_peak
+            psd_noise_lo = psd_noise_lo / psd_peak
+            psd_noise_hi = psd_noise_hi / psd_peak
 
-            freqax_event, psd_event, psd_event_lo, psd_event_hi = compute_disp_psd(
-                hub_waveform_dict[component], min_freq_plot, max_freq_plot, nw,
+        plot_spectrum_with_uncertainty(
+            ax,
+            freqax_event,
+            psd_event,
+            psd_event_lo,
+            psd_event_hi,
+            color,
+            LINEWIDTH_EVENT,
+            LINESTYLE_EVENT,
+            fill_alpha,
+        )
+        plot_spectrum_with_uncertainty(
+            ax,
+            freqax_noise,
+            psd_noise,
+            psd_noise_lo,
+            psd_noise_hi,
+            NOISE_SPECTRUM_COLOR,
+            LINEWIDTH_NOISE,
+            LINESTYLE_NOISE,
+            fill_alpha,
+        )
+        if plot_hammer:
+            freqax_hammer, psd_hammer, psd_hammer_lo, psd_hammer_hi = compute_disp_psd(
+                hammer_waveform_dict[COMPONENT], min_freq_plot, max_freq_plot, nw,
             )
-            freqax_noise, psd_noise, psd_noise_lo, psd_noise_hi = compute_disp_psd(
-                noise_waveform_dict[component], min_freq_plot, max_freq_plot, nw,
-            )
-            psd_peak = amax(psd_event)
-            if psd_peak > 0:
-                psd_event = psd_event / psd_peak
-                psd_event_lo = psd_event_lo / psd_peak
-                psd_event_hi = psd_event_hi / psd_peak
-                psd_noise = psd_noise / psd_peak
-                psd_noise_lo = psd_noise_lo / psd_peak
-                psd_noise_hi = psd_noise_hi / psd_peak
-
+            hammer_peak = amax(psd_hammer)
+            if hammer_peak > 0:
+                psd_hammer = psd_hammer / hammer_peak
+                psd_hammer_lo = psd_hammer_lo / hammer_peak
+                psd_hammer_hi = psd_hammer_hi / hammer_peak
             plot_spectrum_with_uncertainty(
                 ax,
-                freqax_event,
-                psd_event,
-                psd_event_lo,
-                psd_event_hi,
-                color,
-                LINEWIDTH_EVENT,
-                LINESTYLE_EVENT,
+                freqax_hammer,
+                psd_hammer,
+                psd_hammer_lo,
+                psd_hammer_hi,
+                HAMMER_SPECTRUM_COLOR,
+                LINEWIDTH_HAMMER,
+                LINESTYLE_HAMMER,
                 fill_alpha,
             )
-            plot_spectrum_with_uncertainty(
-                ax,
-                freqax_noise,
-                psd_noise,
-                psd_noise_lo,
-                psd_noise_hi,
-                NOISE_SPECTRUM_COLOR,
-                LINEWIDTH_NOISE,
-                LINESTYLE_NOISE,
-                fill_alpha,
-            )
-            if plot_hammer:
-                freqax_hammer, psd_hammer, psd_hammer_lo, psd_hammer_hi = compute_disp_psd(
-                    hammer_waveform_dict[component], min_freq_plot, max_freq_plot, nw,
-                )
-                hammer_peak = amax(psd_hammer)
-                if hammer_peak > 0:
-                    psd_hammer = psd_hammer / hammer_peak
-                    psd_hammer_lo = psd_hammer_lo / hammer_peak
-                    psd_hammer_hi = psd_hammer_hi / hammer_peak
-                plot_spectrum_with_uncertainty(
-                    ax,
-                    freqax_hammer,
-                    psd_hammer,
-                    psd_hammer_lo,
-                    psd_hammer_hi,
-                    HAMMER_SPECTRUM_COLOR,
-                    LINEWIDTH_HAMMER,
-                    LINESTYLE_HAMMER,
-                    fill_alpha,
-                )
 
-            ax.set_xscale("log")
-            ax.set_xlim(min_freq_plot, max_freq_plot)
-            ax.set_ylim(min_db, max_db)
-            ax.grid(True, linestyle="--", alpha=0.5, which="major")
-            ax.grid(True, linestyle=":", alpha=0.5, which="minor")
+        ax.set_xscale("log")
+        ax.set_xlim(min_freq_plot, max_freq_plot)
+        ax.set_ylim(min_db, max_db)
+        ax.grid(True, linestyle="--", alpha=0.5, which="major")
+        ax.grid(True, linestyle=":", alpha=0.5, which="minor")
+        ax.set_xlabel("Frequency (Hz)", fontsize=12)
 
-            if i_row == 0:
-                ax.set_title(component2label(component), fontsize=12, fontweight="bold")
-            if i_row == len(GROUP_ROWS) - 1:
-                ax.set_xlabel("Frequency (Hz)", fontsize=12)
-            else:
-                ax.tick_params(axis="x", labelbottom=False)
+        if i_panel > 0:
+            ax.tick_params(axis="y", labelleft=False)
 
-            if i_col > 0:
-                ax.tick_params(axis="y", labelleft=False)
-
-        axes[i_row, 0].text(
-            -0.08,
-            1.05,
-            f"({chr(97 + i_row)})",
+        ax.text(
+            0.0,
+            1.02,
+            f"({chr(97 + i_panel)})",
             fontsize=14,
             fontweight="bold",
-            transform=axes[i_row, 0].transAxes,
-            ha="right",
-            va="top",
+            transform=ax.transAxes,
+            ha="left",
+            va="bottom",
         )
-        axes[i_row, 0].text(
+        ax.text(
             0.03,
             0.97,
             f"Group {group_label:d}, {station}",
-            transform=axes[i_row, 0].transAxes,
+            transform=ax.transAxes,
             ha="left",
             va="top",
             fontsize=12,
@@ -307,10 +306,9 @@ def main():
             zorder=4,
         )
 
-    for i_row in range(len(GROUP_ROWS)):
-        format_norm_psd_ylabels(axes[i_row, 0])
+    format_norm_psd_ylabels(axes[0])
 
-    axes[0, 0].legend(
+    axes[0].legend(
         handles=legend_handles,
         loc="lower left",
         fontsize=11,
@@ -320,10 +318,10 @@ def main():
     )
 
     fig.suptitle(
-        "Multi-taper displacement spectra",
+        "Vertical-component multi-taper displacement spectra",
         fontsize=16,
         fontweight="bold",
-        y=0.92,
+        y=1.02,
     )
     fig.subplots_adjust(left=0.12)
 

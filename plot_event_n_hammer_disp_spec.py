@@ -80,7 +80,7 @@ def stream_station_to_waveform_dict(stream, station):
     return waveform_dict
 
 
-def load_station_waveforms_at_arrival(arrival_time, station, buffer_before_sec, buffer_after_sec):
+def load_station_waveforms_at_arrival(arrival_time, station, buffer_before_sec, buffer_after_sec, pre_filt=False):
     """Load unfiltered, unnormalized 3-component velocity waveforms around arrival_time."""
     starttime_plot = arrival_time - Timedelta(seconds=buffer_before_sec)
     endtime_plot = arrival_time + Timedelta(seconds=buffer_after_sec)
@@ -91,6 +91,7 @@ def load_station_waveforms_at_arrival(arrival_time, station, buffer_before_sec, 
         components=components,
         filter=False,
         normalize=False,
+        pre_filt=pre_filt,
     )
     if stream is None or len(stream) == 0:
         raise ValueError(f"No waveform data for station {station}.")

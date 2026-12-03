@@ -45,7 +45,7 @@ LINESTYLE_NOISE = "--"
 NOISE_SPECTRUM_COLOR = "gray"
 
 
-def load_station_waveforms_between(starttime, endtime, station):
+def load_station_waveforms_between(starttime, endtime, station, pre_filt=False):
     """Load unfiltered, unnormalized 3-component velocity waveforms in [starttime, endtime]."""
     stream = read_and_process_windowed_geo_waveforms(
         starttime,
@@ -54,6 +54,7 @@ def load_station_waveforms_between(starttime, endtime, station):
         components=components,
         filter=False,
         normalize=False,
+        pre_filt=pre_filt,
     )
     if stream is None or len(stream) == 0:
         raise ValueError(f"No waveform data for station {station}.")
