@@ -917,8 +917,8 @@ def preprocess_geo_stream(stream_in, metadata,
 
     # Remove the instrument response
     stream_out = stream_in
-    #stream_out.remove_sensitivity(inventory=metadata)
-    stream_out.remove_response(inventory=metadata, output="VEL", water_level=water_level, pre_filt=pre_filt) # remove the instrument response and convert to velocity
+    stream_out.remove_sensitivity(inventory=metadata)
+    #stream_out.remove_response(inventory=metadata, output="VEL", water_level=water_level, pre_filt=pre_filt) # remove the instrument response and convert to velocity
 
 
     # Correct the channel code

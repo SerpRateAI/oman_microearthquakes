@@ -12,6 +12,7 @@ from os.path import join
 from pathlib import Path
 
 from matplotlib import gridspec
+from matplotlib.patches import Patch
 from matplotlib.pyplot import figure
 from pandas import read_csv, read_hdf
 
@@ -32,6 +33,27 @@ from utils_spec import get_spec_peak_file_suffix, get_spectrogram_file_suffix
 DEFAULT_SUFFIX = (
     "freq20hz_sta5_lta50_on4_off1_cc0.85_num_sim_det10_num_sim_sta3"
 )
+DAY_COLOR = "white"
+NIGHT_COLOR = "lightgray"
+DAY_NIGHT_ALPHA = 0.5
+
+
+def day_night_legend_handles():
+    """Proxy patches matching the day and night spans."""
+    return [
+        Patch(
+            facecolor=DAY_COLOR,
+            edgecolor="black",
+            alpha=DAY_NIGHT_ALPHA,
+            label="Day",
+        ),
+        Patch(
+            facecolor=NIGHT_COLOR,
+            edgecolor="black",
+            alpha=DAY_NIGHT_ALPHA,
+            label="Night",
+        ),
+    ]
 
 
 def parse_args():
@@ -149,7 +171,12 @@ def plot_subarray_hourly_counts(ax_event, detection_dir, suffix):
         )
 
     print("Adding the day and night shading...")
-    add_day_night_shading(ax_event)
+    add_day_night_shading(
+        ax_event,
+        day_color=DAY_COLOR,
+        night_color=NIGHT_COLOR,
+        alpha=DAY_NIGHT_ALPHA,
+    )
 
     ax_event.set_xlim(STARTTIME_GEO, ENDTIME_GEO)
     ax_event.set_ylim(1, 500)
@@ -158,7 +185,7 @@ def plot_subarray_hourly_counts(ax_event, detection_dir, suffix):
         plot_axis_label=False,
         plot_tick_label=False,
         major_tick_spacing="5d",
-        num_minor_ticks=4,
+        num_minor_ticks=5,
         date_format="%Y-%m-%d",
         axis_label_size=12,
         tick_label_size=10,
@@ -166,7 +193,13 @@ def plot_subarray_hourly_counts(ax_event, detection_dir, suffix):
     ax_event.set_ylabel("Number of events per hour", fontsize=12)
     ax_event.set_yscale("log")
     ax_event.set_title("Hourly event counts", fontweight="bold")
-    ax_event.legend(loc="upper right", fontsize=10, framealpha=1.0)
+    count_handles, _ = ax_event.get_legend_handles_labels()
+    ax_event.legend(
+        handles=[*count_handles, *day_night_legend_handles()],
+        loc="upper right",
+        fontsize=10,
+        framealpha=1.0,
+    )
 
 
 def plot_harmonic_mode_power(ax_spec, args):
@@ -206,7 +239,12 @@ def plot_harmonic_mode_power(ax_spec, args):
     )
 
     print("Adding the day and night shading...")
-    add_day_night_shading(ax_spec)
+    add_day_night_shading(
+        ax_spec,
+        day_color=DAY_COLOR,
+        night_color=NIGHT_COLOR,
+        alpha=DAY_NIGHT_ALPHA,
+    )
 
     ax_spec.set_xlim(STARTTIME_GEO, ENDTIME_GEO)
     format_datetime_xlabels(
@@ -214,7 +252,7 @@ def plot_harmonic_mode_power(ax_spec, args):
         plot_axis_label=True,
         plot_tick_label=True,
         major_tick_spacing="5d",
-        num_minor_ticks=4,
+        num_minor_ticks=5,
         date_format="%Y-%m-%d",
         axis_label_size=12,
         tick_label_size=10,
@@ -232,21 +270,9 @@ def main():
     gs = gridspec.GridSpec(2, 1, figure=fig, hspace=0.15)
     ax_event = fig.add_subplot(gs[0])
     ax_spec = fig.add_subplot(gs[1])
-    panel_axes = (ax_event, ax_spec)
-    panel_labels = ("(a)", "(b)")
 
     plot_subarray_hourly_counts(ax_event, detection_dir, suffix)
     plot_harmonic_mode_power(ax_spec, args)
-
-    for ax, label in zip(panel_axes, panel_labels):
-        ax.text(
-            -0.1,
-            1.05,
-            label,
-            transform=ax.transAxes,
-            fontsize=14,
-            fontweight="bold",
-        )
 
     figname = (
         args.figname
