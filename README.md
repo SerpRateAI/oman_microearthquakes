@@ -8,6 +8,30 @@
 *Last modified: 2024-04-24*
 
 
+## Data paths
+The data directories are defined as constants in `utils_basic.py` and can be changed with environment variables, without editing any script. Each directory is resolved in the following order:
+
+1. Its own variable, `OMAN_<CONSTANT_NAME>` (e.g., `OMAN_SPECTROGRAM_DIR` for `SPECTROGRAM_DIR`)
+2. `OMAN_DATA_ROOT` plus the usual subdirectory (e.g., `$OMAN_DATA_ROOT/spectrograms`)
+3. The default root, `/proj/mazu/tianze.liu/oman`, plus the usual subdirectory
+
+```bash
+# Use a copy of the whole dataset in another location
+export OMAN_DATA_ROOT=/path/to/oman
+
+# Redirect only the beams for one run
+OMAN_BEAM_DIR=/path/to/test_beams conda run -n oman_new python compute_fourier_beams.py --mode_name PR02549 --array_selection A
+```
+
+In a Slurm script, put the `export` line before the Python command.
+
+**Notes:**
+- The variables are read when `utils_basic` is imported. In a notebook, set them before the import or restart the kernel.
+- An override applies to both reading from and writing to the directory.
+- `ROOTDIR_BROADBAND` and `GFZ_DATA_DIR` point to the same directory by default, but their individual overrides must be set separately.
+- The directories are not created automatically.
+- A few scripts contain their own hard-wired paths and do not follow these variables.
+
 ## Spectrograms
 ### Overview
 Spectrograms are the main data products of the project and are computed using short-time Fourier transform (STFT). To speed up the computation, we use the STFT function of PyTorch to utilize its CPU- and GPU-based parallel computing capacities.

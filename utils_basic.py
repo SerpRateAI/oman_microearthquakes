@@ -1,7 +1,8 @@
 # Basic classes and functions for the project
 
 ## Import libraries
-from os.path import join
+from os import environ
+from os.path import expanduser, join
 from numpy import datetime64
 from numpy import angle, amax, array, exp, log10, mean, sqrt, ndarray, isscalar
 from scipy.stats import gmean
@@ -18,31 +19,37 @@ NUM_SEONCDS_IN_DAY = 86400
 BAR = 1e5 # Average barometric pressure
 WATER_SOUND_SPEED = 1500.0 # m/s
 
-ROOTDIR_OTHER = "/proj/mazu/tianze.liu/oman/other_observables"
-ROOTDIR_GEO = "/proj/mazu/tianze.liu/oman/geophones"
-ROOTDIR_BROADBAND = "/proj/mazu/tianze.liu/oman/gfz_data"
-ROOTDIR_HYDRO = "/proj/mazu/tianze.liu/oman/hydrophones"
-ROOTDIR_MAP = "/proj/mazu/tianze.liu/oman/maps"
-SPECTROGRAM_DIR = "/proj/mazu/tianze.liu/oman/spectrograms"
-BEAM_DIR = "/proj/mazu/tianze.liu/oman/beams"
-PLOTTING_DIR = "/proj/mazu/tianze.liu/oman/plotting"
-FIGURE_DIR = "/proj/mazu/tianze.liu/oman/figures"
-PICK_DIR = "/proj/mazu/tianze.liu/oman/snuffler_picks"
-GFZ_DATA_DIR = "/proj/mazu/tianze.liu/oman/gfz_data"
-NORCAL_DATA_DIR = "/proj/mazu/tianze.liu/oman/norcal_data"
-DHOFAR_DATA_DIR = "/proj/mazu/tianze.liu/oman/dhofar_data"
-KARST_DATA_DIR = "/proj/mazu/tianze.liu/oman/karst_data"
-COULEE_DATA_DIR = "/proj/mazu/tianze.liu/oman/coulee_data"
-IMAGE_DIR = "/proj/mazu/tianze.liu/oman/satellite_images"
-MT_DIR = "/proj/mazu/tianze.liu/oman/multitaper"
-PHYS_DIR = "/proj/mazu/tianze.liu/oman/physical_models"
-VEL_MODEL_DIR = "/proj/mazu/tianze.liu/oman/velocity_models"
-LOC_DIR = "/proj/mazu/tianze.liu/oman/locations"
-TIME_DIR = "/proj/mazu/tianze.liu/oman/times"
-DETECTION_DIR = "/proj/mazu/tianze.liu/oman/detections"
-PLOTTING_DIR = "/proj/mazu/tianze.liu/oman/plotting"
-AUDIO_DIR = "/proj/mazu/tianze.liu/oman/audio"
-MOVIE_DIR = "/proj/mazu/tianze.liu/oman/movies"
+# Data directories. Override the root with OMAN_DATA_ROOT, or a single
+# directory with OMAN_<CONSTANT_NAME>, e.g. OMAN_SPECTROGRAM_DIR.
+DATA_ROOT = expanduser(environ.get("OMAN_DATA_ROOT") or "/proj/mazu/tianze.liu/oman")
+
+def get_data_dir(name, subdir):
+    return expanduser(environ.get(f"OMAN_{name}") or join(DATA_ROOT, subdir))
+
+ROOTDIR_OTHER = get_data_dir("ROOTDIR_OTHER", "other_observables")
+ROOTDIR_GEO = get_data_dir("ROOTDIR_GEO", "geophones")
+ROOTDIR_BROADBAND = get_data_dir("ROOTDIR_BROADBAND", "gfz_data")
+ROOTDIR_HYDRO = get_data_dir("ROOTDIR_HYDRO", "hydrophones")
+ROOTDIR_MAP = get_data_dir("ROOTDIR_MAP", "maps")
+SPECTROGRAM_DIR = get_data_dir("SPECTROGRAM_DIR", "spectrograms")
+BEAM_DIR = get_data_dir("BEAM_DIR", "beams")
+PLOTTING_DIR = get_data_dir("PLOTTING_DIR", "plotting")
+FIGURE_DIR = get_data_dir("FIGURE_DIR", "figures")
+PICK_DIR = get_data_dir("PICK_DIR", "snuffler_picks")
+GFZ_DATA_DIR = get_data_dir("GFZ_DATA_DIR", "gfz_data")
+NORCAL_DATA_DIR = get_data_dir("NORCAL_DATA_DIR", "norcal_data")
+DHOFAR_DATA_DIR = get_data_dir("DHOFAR_DATA_DIR", "dhofar_data")
+KARST_DATA_DIR = get_data_dir("KARST_DATA_DIR", "karst_data")
+COULEE_DATA_DIR = get_data_dir("COULEE_DATA_DIR", "coulee_data")
+IMAGE_DIR = get_data_dir("IMAGE_DIR", "satellite_images")
+MT_DIR = get_data_dir("MT_DIR", "multitaper")
+PHYS_DIR = get_data_dir("PHYS_DIR", "physical_models")
+VEL_MODEL_DIR = get_data_dir("VEL_MODEL_DIR", "velocity_models")
+LOC_DIR = get_data_dir("LOC_DIR", "locations")
+TIME_DIR = get_data_dir("TIME_DIR", "times")
+DETECTION_DIR = get_data_dir("DETECTION_DIR", "detections")
+AUDIO_DIR = get_data_dir("AUDIO_DIR", "audio")
+MOVIE_DIR = get_data_dir("MOVIE_DIR", "movies")
 
 
 PATH_GEO_METADATA = join(ROOTDIR_GEO, "station_metadata.xml")
